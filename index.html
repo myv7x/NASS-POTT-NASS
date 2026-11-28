@@ -1,0 +1,1768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ziom in Lahore 3D — Metro Ticket & Vape Raid</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #050811; font-family: 'Segoe UI', Tahoma, sans-serif;
+      color: #fff; touch-action: none;
+    }
+    #canvas-container { position: fixed; inset: 0; }
+
+    /* Top HUD */
+    #hud {
+      position: fixed; top: 10px; left: 10px; right: 10px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 15; gap: 8px;
+    }
+    .hud-left { display: flex; flex-direction: column; gap: 6px; max-width: 70vw; }
+    .hud-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+    .pill {
+      background: rgba(8, 12, 24, 0.88); border: 1px solid #475569;
+      padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      display: flex; align-items: center; gap: 6px; backdrop-filter: blur(6px);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+    }
+
+    .hud-btn {
+      pointer-events: auto; cursor: pointer;
+      background: rgba(15, 23, 42, 0.92); color: #facc15;
+      border: 1.5px solid #facc15; padding: 6px 11px; border-radius: 999px;
+      font-size: 12px; font-weight: 800; transition: transform 0.12s, background 0.15s;
+    }
+    .hud-btn:hover { background: #1e293b; transform: scale(1.04); }
+
+    .bar-bg { width: 78px; height: 9px; background: #1e293b; border-radius: 99px; overflow: hidden; }
+    #stamina-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #38bdf8, #e0f2fe); }
+
+    /* Minimap */
+    #minimap-wrap {
+      pointer-events: none; background: rgba(8, 12, 22, 0.9);
+      border: 2px solid #64748b; border-radius: 10px; padding: 4px;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.65);
+    }
+    #minimap { display: block; width: 112px; height: 112px; border-radius: 6px; }
+
+    /* Alerts & NPC Speech */
+    #alert-banner {
+      position: fixed; top: 92px; left: 50%; transform: translateX(-50%);
+      background: linear-gradient(90deg, rgba(185,28,28,0.95), rgba(30,64,175,0.95));
+      border: 2px solid #fff; padding: 8px 18px; border-radius: 999px;
+      font-weight: 800; font-size: 13.5px; z-index: 16; display: none; text-align: center;
+      box-shadow: 0 0 28px rgba(59,130,246,0.85);
+      max-width: 92vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    #npc-toast {
+      position: fixed; bottom: 168px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.95); border: 2px solid #38bdf8;
+      padding: 9px 18px; border-radius: 14px; font-size: 13.5px; font-weight: 700;
+      z-index: 14; display: none; text-align: center; max-width: 88vw;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.75);
+    }
+
+    #chase-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 6;
+      box-shadow: inset 0 0 0 rgba(220, 38, 38, 0);
+    }
+    #chase-overlay.active { animation: policeFlash 0.42s infinite alternate; }
+    @keyframes policeFlash {
+      from { box-shadow: inset 0 0 95px rgba(239, 68, 68, 0.72); }
+      to   { box-shadow: inset 0 0 95px rgba(59, 130, 246, 0.78); }
+    }
+
+    /* Phone Call UI */
+    #phone-ui {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 245px; background: #0f172a; border: 3px solid #475569; border-radius: 22px;
+      padding: 16px; z-index: 25; display: none; text-align: center;
+      box-shadow: 0 15px 45px rgba(0,0,0,0.92);
+    }
+    .phone-top { display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8; margin-bottom: 10px; }
+    .phone-caller { font-size: 18px; font-weight: 900; color: #f8fafc; margin-bottom: 6px; }
+    .phone-status { font-size: 13px; color: #4ade80; line-height: 1.45; font-weight: 600; }
+
+    /* Mobile Controls */
+    #mobile-ui.hidden { display: none; }
+    #joystick-zone {
+      position: fixed; bottom: 20px; left: 18px; width: 128px; height: 128px;
+      border-radius: 50%; background: rgba(255, 255, 255, 0.1);
+      border: 2px solid rgba(255, 255, 255, 0.38); z-index: 20; touch-action: none;
+    }
+    #joystick-knob {
+      position: absolute; left: 50%; top: 50%; width: 52px; height: 52px;
+      margin-left: -26px; margin-top: -26px; border-radius: 50%;
+      background: rgba(250, 204, 21, 0.88); border: 2px solid #fff; pointer-events: none;
+    }
+
+    #action-buttons {
+      position: fixed; bottom: 18px; right: 16px;
+      display: grid; grid-template-columns: repeat(2, 72px); gap: 9px; z-index: 20;
+    }
+    .act-btn {
+      height: 56px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.4);
+      background: rgba(15, 23, 42, 0.85); color: #fff; font-weight: 800; font-size: 11px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 2px; cursor: pointer; touch-action: none;
+    }
+    .act-btn.active { background: rgba(250, 204, 21, 0.92); color: #000; border-color: #fff; }
+    #btn-run { background: rgba(220, 38, 38, 0.8); font-size: 12px; }
+    #btn-run.active { background: #ef4444; transform: scale(0.95); }
+    #btn-jump { background: rgba(37, 99, 235, 0.8); font-size: 12px; }
+    #btn-phone.dead { opacity: 0.55; border-color: #ef4444; }
+
+    #pc-hint {
+      position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+      background: rgba(10, 15, 28, 0.85); border: 1px solid #475569;
+      padding: 6px 14px; border-radius: 999px; font-size: 12px; color: #e2e8f0;
+      z-index: 14; pointer-events: none; white-space: nowrap;
+    }
+    #pc-hint.hidden { display: none; }
+
+    /* Start & End Overlays */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(5, 8, 18, 0.94);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 18px; z-index: 30; overflow-y: auto;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h1 { font-size: clamp(21px, 4vw, 38px); color: #38bdf8; margin-bottom: 6px; text-shadow: 0 0 22px rgba(56,189,248,0.45); }
+    .overlay p { max-width: 660px; font-size: clamp(12.5px, 1.9vw, 15px); color: #cbd5e1; line-height: 1.45; margin-bottom: 12px; }
+
+    .diff-wrap { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 12px; }
+    .diff-btn {
+      padding: 8px 15px; border-radius: 12px; border: 2px solid #475569;
+      background: rgba(15, 23, 42, 0.9); color: #e2e8f0; font-weight: 800; font-size: 13px;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .diff-btn small { display: block; font-size: 10.5px; font-weight: 500; color: #94a3b8; margin-top: 2px; }
+    .diff-btn.selected[data-diff="beginner"] { border-color: #4ade80; background: rgba(22, 163, 74, 0.25); color: #86efac; }
+    .diff-btn.selected[data-diff="medium"] { border-color: #facc15; background: rgba(234, 179, 8, 0.25); color: #fde047; }
+    .diff-btn.selected[data-diff="hard"] { border-color: #ef4444; background: rgba(220, 38, 38, 0.28); color: #fca5a5; }
+
+    .voice-box {
+      background: rgba(15, 23, 42, 0.9); border: 1px dashed #38bdf8; border-radius: 12px;
+      padding: 8px 14px; margin-bottom: 12px; max-width: 650px; width: 100%; font-size: 11.5px;
+    }
+    .voice-grid { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+    .voice-lbl {
+      background: #1e293b; border: 1px solid #475569; padding: 5px 10px; border-radius: 8px;
+      cursor: pointer; font-weight: 700; color: #e2e8f0; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .voice-lbl.loaded { border-color: #4ade80; color: #86efac; }
+    .voice-lbl input { display: none; }
+    #gh-audio-status { margin-top: 6px; font-weight: 700; color: #93c5fd; }
+
+    .tips {
+      background: rgba(30, 41, 59, 0.8); border: 1px solid #475569; border-radius: 12px;
+      padding: 8px 14px; font-size: 12px; color: #f1f5f9; margin-bottom: 14px; line-height: 1.5;
+      max-width: 650px;
+    }
+    .play-btn {
+      background: linear-gradient(135deg, #38bdf8, #0284c7); color: #fff; font-weight: 900;
+      font-size: 17px; border: none; padding: 12px 34px; border-radius: 999px; cursor: pointer;
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.55);
+    }
+    #crosshair {
+      position: fixed; left: 50%; top: 50%; width: 6px; height: 6px;
+      margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,0.55);
+      pointer-events: none; z-index: 8;
+    }
+  </style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+<div id="chase-overlay"></div>
+<div id="crosshair"></div>
+
+<!-- Top HUD -->
+<div id="hud">
+  <div class="hud-left">
+    <div class="hud-row">
+      <div class="pill">🧑 <span style="color:#38bdf8">Ziom</span> | 💵 <span style="color:#f87171">Rs. 0</span> | 🎫 <span id="tickets-txt">0 / 5</span></div>
+      <div class="pill">⚡ <div class="bar-bg"><div id="stamina-bar"></div></div></div>
+      <div class="pill" id="diff-pill">🟡 Medium</div>
+      <button class="hud-btn" id="mode-btn">📱 Mode: MOBILE</button>
+      <button class="hud-btn" id="mute-btn">🔊</button>
+    </div>
+    <div class="hud-row">
+      <div class="pill" id="street-txt">📍 Lahore — Mall Road</div>
+    </div>
+  </div>
+  <div id="minimap-wrap">
+    <canvas id="minimap" width="112" height="112"></canvas>
+  </div>
+</div>
+
+<div id="alert-banner">🚓 O PHAR SU! BHAGDA PAYI!</div>
+<div id="npc-toast"></div>
+
+<!-- Phone Call UI -->
+<div id="phone-ui">
+  <div class="phone-top"><span>📶 Jazz 4G</span><span id="phone-bat">🪫 1%</span></div>
+  <div class="phone-caller">❤️ Ammi Jaan</div>
+  <div class="phone-status" id="phone-msg">Dialing Ammi...</div>
+</div>
+
+<!-- Mobile Controls -->
+<div id="mobile-ui">
+  <div id="joystick-zone"><div id="joystick-knob"></div></div>
+  <div id="action-buttons">
+    <button class="act-btn active" id="btn-torch">🔦<span>TORCH</span></button>
+    <button class="act-btn" id="btn-phone">📱<span>MOM (1%)</span></button>
+    <button class="act-btn" id="btn-jump">⬆️<span>JUMP</span></button>
+    <button class="act-btn" id="btn-run">🏃<span>RUN</span></button>
+  </div>
+</div>
+
+<!-- PC Hint -->
+<div id="pc-hint" class="hidden">
+  💻 <b>PC Mode:</b> Click or Drag Mouse to Look &nbsp;|&nbsp; <b>WASD</b> Move &nbsp;|&nbsp; <b>Space</b> Jump &nbsp;|&nbsp; <b>Shift</b> Run &nbsp;|&nbsp; <b>F</b> Torch &nbsp;|&nbsp; <b>C</b> Call Mom (1%)
+</div>
+
+<!-- Start Screen -->
+<div id="start-screen" class="overlay">
+  <h1>🚇 ZIOM IN LAHORE: NO MONEY METRO ESCAPE!</h1>
+  <p>
+    You have <b>Rs. 0</b> in your pocket and <b>Vapes are BANNED</b>! <b>Punjab Police</b> are searching the <b>8 dark streets of Lahore</b>.<br>
+    Find all <b>5 Ripped Metro Ticket Pieces</b> to enter the <b>Lahore Metro Station</b>, grab <b>Pod Vapes</b> for turbo speed & smoke puffs, and don't get arrested!
+  </p>
+
+  <div class="diff-wrap">
+    <button class="diff-btn" data-diff="beginner">🟢 BEGINNER<small>1 Slow Officer</small></button>
+    <button class="diff-btn selected" data-diff="medium">🟡 MEDIUM<small>2 Officers Searching</small></button>
+    <button class="diff-btn" data-diff="hard">🔴 HARD<small>2 Fast Officers • Thick Fog</small></button>
+  </div>
+
+  <div class="voice-box">
+    <b>🎙️ Your Voice Clips</b> (Reads <code>start.m4a</code>, <code>chase.m4a</code>, <code>busted.m4a</code> from GitHub repo — or pick files manually):
+    <div class="voice-grid">
+      <label class="voice-lbl" id="lbl-start">📂 Start (start.m4a)<input type="file" accept="audio/*" id="inp-start"></label>
+      <label class="voice-lbl" id="lbl-chase">📂 Chase (chase.m4a)<input type="file" accept="audio/*" id="inp-chase"></label>
+      <label class="voice-lbl" id="lbl-busted">📂 Busted (busted.m4a)<input type="file" accept="audio/*" id="inp-busted"></label>
+    </div>
+    <div id="gh-audio-status">Checking audio files...</div>
+  </div>
+
+  <div class="tips">
+    <b>📱 Mobile:</b> Left Joystick + Drag Finger to Rotate Camera + Touch Buttons &nbsp;|&nbsp;
+    <b>💻 PC:</b> Click/Drag Mouse, <b>WASD</b> Move, <b>Shift</b> Run, <b>Space</b> Jump, <b>F</b> Torch, <b>C</b> Call Mom (1%)
+  </div>
+  <button class="play-btn" id="start-btn">▶ ENTER LAHORE</button>
+</div>
+
+<!-- End Screen -->
+<div id="end-screen" class="overlay hidden">
+  <h1 id="end-title">BUSTED!</h1>
+  <p id="end-desc"></p>
+  <button class="play-btn" id="restart-btn">🔄 PLAY AGAIN</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+  // ==========================================
+  // DIFFICULTY SETTINGS
+  // ==========================================
+  const DIFFICULTIES = {
+    beginner: { label: '🟢 Beginner', officers: 1, patrolSpd: 7.4, chaseSpd: 11.8, spotTorch: 34, spotDark: 22, fog: 0.0045, staminaDrain: 18, lampGlitch: 0.25 },
+    medium:   { label: '🟡 Medium',   officers: 2, patrolSpd: 9.2, chaseSpd: 14.5, spotTorch: 46, spotDark: 28, fog: 0.0068, staminaDrain: 26, lampGlitch: 0.55 },
+    hard:     { label: '🔴 Hard',     officers: 2, patrolSpd: 11.4, chaseSpd: 17.5, spotTorch: 58, spotDark: 35, fog: 0.0115, staminaDrain: 34, lampGlitch: 0.85 }
+  };
+  let currentDiff = 'medium';
+  document.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      currentDiff = btn.dataset.diff;
+    });
+  });
+
+  // ==========================================
+  // GITHUB M4A / MP3 VOICE CLIPS MANAGER (NO ROBOT VOICE!)
+  // ==========================================
+  const voiceTracks = {
+    start:  new Audio('./start.m4a'),
+    chase:  new Audio('./chase.m4a'),
+    busted: new Audio('./busted.m4a')
+  };
+  Object.values(voiceTracks).forEach(a => {
+    a.preload = 'auto';
+    a.volume = 1.0;
+  });
+
+  // Auto-detect .m4a / .mp3 / .mp4 / capitalized / subfolder files on GitHub Pages
+  async function autoFindGitHubAudio() {
+    const statusEl = document.getElementById('gh-audio-status');
+    if (location.protocol === 'file:') {
+      statusEl.textContent = 'Local Mode: Using ./start.m4a, ./chase.m4a, ./busted.m4a (or pick files above)';
+      return;
+    }
+    const results = {};
+    for (const key of ['start', 'chase', 'busted']) {
+      const cap = key.charAt(0).toUpperCase() + key.slice(1);
+      const candidates = [
+        `./${key}.m4a`, `./${cap}.m4a`, `./audio/${key}.m4a`, `./sounds/${key}.m4a`,
+        `./${key}.mp3`, `./${cap}.mp3`, `./${key}.mp4`, `./${key}.wav`
+      ];
+      let found = null;
+      for (const url of candidates) {
+        try {
+          const res = await fetch(url, { method: 'HEAD' });
+          if (res.ok) { found = url; break; }
+        } catch (_) {}
+      }
+      if (found) {
+        voiceTracks[key].src = found;
+        voiceTracks[key].load();
+        results[key] = `✅ ${found}`;
+      } else {
+        results[key] = `❌ Not found (${key}.m4a)`;
+      }
+    }
+    statusEl.innerHTML = `GitHub Repo Check: <b>start:</b> ${results.start} &nbsp;|&nbsp; <b>chase:</b> ${results.chase} &nbsp;|&nbsp; <b>busted:</b> ${results.busted}`;
+  }
+  autoFindGitHubAudio();
+
+  function bindVoiceUpload(inputId, labelId, key) {
+    document.getElementById(inputId).addEventListener('change', e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      voiceTracks[key] = new Audio(url);
+      voiceTracks[key].volume = 1.0;
+      document.getElementById(labelId).classList.add('loaded');
+      document.getElementById(labelId).childNodes[0].textContent = `✅ ${file.name.slice(0, 18)} `;
+    });
+  }
+  bindVoiceUpload('inp-start',  'lbl-start',  'start');
+  bindVoiceUpload('inp-chase',  'lbl-chase',  'chase');
+  bindVoiceUpload('inp-busted', 'lbl-busted', 'busted');
+
+  function unlockMobileAudio() {
+    ['chase', 'busted'].forEach(k => {
+      const a = voiceTracks[k];
+      a.muted = true;
+      const p = a.play();
+      if (p) {
+        p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; })
+         .catch(() => { a.muted = false; });
+      }
+    });
+  }
+
+  function playExactVoice(key, forceRestart = true) {
+    if (isMuted) return;
+    const track = voiceTracks[key];
+    if (!track) return;
+    try {
+      if (!forceRestart && !track.paused && !track.ended) return;
+      Object.entries(voiceTracks).forEach(([k, a]) => {
+        if (k !== key) { a.pause(); a.currentTime = 0; }
+      });
+      if (forceRestart) track.currentTime = 0;
+      track.muted = false;
+      track.volume = 1.0;
+      track.play().catch(() => {});
+    } catch (_) {}
+  }
+
+  // ==========================================
+  // HORROR TENSION + SOUND EFFECTS (NO ROBOT VOICE)
+  // ==========================================
+  let audioCtx = null, isMuted = false;
+  let droneGain = null, droneFilter = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc1 = audioCtx.createOscillator(), osc2 = audioCtx.createOscillator();
+      droneFilter = audioCtx.createBiquadFilter();
+      droneGain = audioCtx.createGain();
+      osc1.type = 'sawtooth'; osc2.type = 'triangle';
+      osc1.frequency.value = 54; osc2.frequency.value = 56.8;
+      droneFilter.type = 'lowpass'; droneFilter.frequency.value = 180;
+      droneGain.gain.value = 0.0;
+      osc1.connect(droneFilter); osc2.connect(droneFilter);
+      droneFilter.connect(droneGain); droneGain.connect(audioCtx.destination);
+      osc1.start(); osc2.start();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function updateHorrorDrone(proximityFactor, isChasing) {
+    if (!audioCtx || !droneGain) return;
+    if (isMuted || !gameRunning) { droneGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.08); return; }
+    droneGain.gain.setTargetAtTime(isChasing ? 0.045 : proximityFactor * 0.075, audioCtx.currentTime, 0.12);
+    droneFilter.frequency.setTargetAtTime(isChasing ? 480 : (160 + proximityFactor * 400), audioCtx.currentTime, 0.12);
+  }
+
+  function beep(freq, dur, type = 'sine', vol = 0.14, slide = null) {
+    if (isMuted || !audioCtx) return;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, audioCtx.currentTime + dur);
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0008, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  }
+
+  function sfxPoliceAlert() {
+    beep(115, 0.22, 'sine', 0.12, 35);
+    playExactVoice('chase', false);
+  }
+
+  function sfxSirenStep(high) {
+    if (voiceTracks.chase && !voiceTracks.chase.paused && !voiceTracks.chase.ended) return;
+    beep(high ? 880 : 620, 0.28, 'sawtooth', 0.045, high ? 660 : 880);
+  }
+
+  function sfxVapePuff() {
+    if (isMuted || !audioCtx) return;
+    const bufSize = audioCtx.sampleRate * 0.42;
+    const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, 1.4);
+    const src = audioCtx.createBufferSource(); src.buffer = buf;
+    const filt = audioCtx.createBiquadFilter(); filt.type = 'bandpass'; filt.frequency.value = 750;
+    const g = audioCtx.createGain(); g.gain.setValueAtTime(0.24, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.42);
+    src.connect(filt); filt.connect(g); g.connect(audioCtx.destination);
+    src.start();
+    beep(460, 0.2, 'sine', 0.07, 820);
+  }
+
+  function sfxStep(sprint) { beep(sprint ? 115 : 85, 0.05, 'triangle', sprint ? 0.07 : 0.04, 45); }
+  function sfxTicket() { beep(640, 0.1, 'triangle', 0.15); setTimeout(() => beep(960, 0.22, 'triangle', 0.17), 85); }
+  function sfxDenied() { beep(170, 0.18, 'sawtooth', 0.14, 110); }
+  function sfxUnlockGate() {
+    [920, 1240, 760, 1480].forEach((f, i) => setTimeout(() => beep(f, 0.14, 'square', 0.12), i * 90));
+    setTimeout(() => beep(523, 0.35, 'triangle', 0.18, 1046), 380);
+  }
+  function sfxHorn() { beep(340, 0.11, 'square', 0.085); setTimeout(() => beep(415, 0.15, 'square', 0.085), 130); }
+  function sfxNpcPop() { beep(520, 0.06, 'sine', 0.06, 660); }
+
+  // ==========================================
+  // THREE.JS REALISTIC LAHORE NIGHT RENDERER
+  // ==========================================
+  const container = document.getElementById('canvas-container');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x070c18);
+  const fog = new THREE.FogExp2(0x070c18, 0.0068);
+  scene.fog = fog;
+
+  const camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.2, 320);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.18;
+  container.appendChild(renderer.domElement);
+
+  const maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  scene.add(new THREE.HemisphereLight(0x5b76ad, 0x1c2233, 1.1));
+  const moonLight = new THREE.DirectionalLight(0x93c5fd, 0.65);
+  moonLight.position.set(50, 110, 45);
+  scene.add(moonLight);
+
+  const torch = new THREE.SpotLight(0xfff7d6, 4.8, 95, Math.PI / 4.4, 0.42, 1.0);
+  const torchTarget = new THREE.Object3D();
+  torchTarget.position.set(0, -0.25, -12);
+  camera.add(torch); camera.add(torchTarget);
+  torch.target = torchTarget;
+
+  const fpHand = new THREE.Group();
+  const armMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.55), new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.7 }));
+  armMesh.position.set(0.36, -0.34, -0.45);
+  const flashBody = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.28, 12), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.3 }));
+  flashBody.rotation.x = Math.PI / 2; flashBody.position.set(0.36, -0.29, -0.75);
+  const flashLens = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 12), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+  flashLens.rotation.x = Math.PI / 2; flashLens.position.set(0.36, -0.29, -0.89);
+  fpHand.add(armMesh, flashBody, flashLens);
+  camera.add(fpHand);
+  scene.add(camera);
+
+  const starGeo = new THREE.BufferGeometry();
+  const starVerts = [];
+  for (let i = 0; i < 600; i++) starVerts.push((Math.random() - 0.5) * 500, 60 + Math.random() * 130, (Math.random() - 0.5) * 500);
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starVerts, 3));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xf8fafc, size: 0.9 })));
+
+  // ==========================================
+  // PROCEDURAL TEXTURES
+  // ==========================================
+  function makeAsphaltTexture() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#181c26'; ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 3200; i++) {
+      const v = 20 + Math.floor(Math.random() * 28);
+      ctx.fillStyle = `rgb(${v},${v+3},${v+10})`;
+      ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(36, 36);
+    return tex;
+  }
+
+  function makeBuildingFacadeTexture(baseHex, litColor = '#fde047') {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = baseHex; ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 1200; i++) { ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(Math.random() * 512, Math.random() * 512, 4, 4); }
+    for (let r = 0; r < 5; r++) {
+      for (let col = 0; col < 5; col++) {
+        const wx = 34 + col * 92, wy = 32 + r * 92;
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(wx - 4, wy - 4, 62, 66);
+        ctx.fillStyle = Math.random() < 0.38 ? litColor : '#1e293b'; ctx.fillRect(wx, wy, 54, 58);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(wx + 25, wy, 4, 58); ctx.fillRect(wx, wy + 27, 54, 4);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c); tex.anisotropy = maxAniso;
+    return tex;
+  }
+
+  function makeRealisticBillboardTexture(bgTop, bgBot, lines, textColor = '#ffffff', accentColor = '#facc15', badge = '') {
+    const w = 1024, h = 512;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, bgTop); grad.addColorStop(1, bgBot);
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w * 0.55, 0); ctx.lineTo(w * 0.3, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+
+    ctx.strokeStyle = accentColor; ctx.lineWidth = 18; ctx.strokeRect(16, 16, w - 32, h - 32);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const maxTextW = w - 110;
+
+    function drawFittedText(txt, y, startSize, color, weight = '900') {
+      let sz = startSize;
+      ctx.font = `${weight} ${sz}px "Arial Black", Arial, sans-serif`;
+      while (ctx.measureText(txt).width > maxTextW && sz > 28) {
+        sz -= 3; ctx.font = `${weight} ${sz}px "Arial Black", Arial, sans-serif`;
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillText(txt, w / 2 + 5, y + 6, maxTextW);
+      ctx.fillStyle = color; ctx.fillText(txt, w / 2, y, maxTextW);
+    }
+
+    const prefix = badge ? `${badge} ` : '';
+    if (lines.length === 1) drawFittedText(prefix + lines[0], h / 2, 118, textColor);
+    else {
+      drawFittedText(prefix + lines[0], h * 0.37, 102, textColor);
+      drawFittedText(lines[1], h * 0.71, 56, accentColor === bgTop ? textColor : accentColor, 'bold');
+    }
+    const tex = new THREE.CanvasTexture(c); tex.anisotropy = maxAniso;
+    return tex;
+  }
+
+  function makeSmokeTexture() {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+    grad.addColorStop(0,   'rgba(255,255,255,0.85)');
+    grad.addColorStop(0.35,'rgba(241,245,249,0.55)');
+    grad.addColorStop(0.7, 'rgba(226,232,240,0.18)');
+    grad.addColorStop(1,   'rgba(226,232,240,0)');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  }
+  const smokeTex = makeSmokeTexture();
+
+  function makeTicketTexture() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fefce8'; ctx.fillRect(0, 0, 256, 128);
+    ctx.fillStyle = '#dc2626'; ctx.fillRect(0, 0, 256, 32);
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 18px Arial'; ctx.textAlign = 'center';
+    ctx.fillText('LAHORE METRO', 128, 22);
+    ctx.fillStyle = '#0f172a'; ctx.font = '900 22px Arial';
+    ctx.fillText('TICKET PIECE', 128, 66);
+    ctx.fillStyle = '#334155';
+    for (let x = 28; x < 228; x += 10) ctx.fillRect(x, 86, 5, 26);
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath(); ctx.moveTo(230, 0); ctx.lineTo(256, 0); ctx.lineTo(256, 128); ctx.lineTo(222, 128);
+    ctx.lineTo(240, 96); ctx.lineTo(218, 64); ctx.lineTo(242, 32); ctx.closePath(); ctx.fill();
+    return new THREE.CanvasTexture(c);
+  }
+  const ticketTex = makeTicketTexture();
+
+  function makeMetroFrontTexture() {
+    const w = 1024, h = 512;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#dc2626'; ctx.fillRect(0, 0, w, 125);
+    ctx.fillStyle = '#facc15'; ctx.fillRect(0, 120, w, 10);
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+    ctx.font = '900 54px Arial'; ctx.fillText('🚇 LAHORE METRO STATION', w / 2, 62);
+    ctx.font = 'bold 26px Arial'; ctx.fillStyle = '#fef08a';
+    ctx.fillText('ORANGE LINE / METROBUS • FARE: Rs. 30 (OR FULL TICKET)', w / 2, 104);
+
+    for (let i = 0; i < 4; i++) {
+      const x = 60 + i * 235;
+      const g = ctx.createLinearGradient(x, 160, x, 490);
+      g.addColorStop(0, '#38bdf8'); g.addColorStop(1, '#0c4a6e');
+      ctx.fillStyle = g; ctx.fillRect(x, 170, 200, 320);
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 8; ctx.strokeRect(x, 170, 200, 320);
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.28)';
+      ctx.fillRect(x + 20, 190, 160, 120);
+    }
+
+    ctx.fillStyle = '#020617'; ctx.fillRect(360, 145, 304, 58);
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 4; ctx.strokeRect(360, 145, 304, 58);
+    ctx.fillStyle = '#4ade80'; ctx.font = 'bold 22px monospace';
+    ctx.fillText('NEXT TRAIN: 1 MIN • DOOR OPEN', w / 2, 181);
+
+    const tex = new THREE.CanvasTexture(c); tex.anisotropy = maxAniso;
+    return tex;
+  }
+
+  function addRealisticBillboard(x, y, z, w, h, rotY, bgTop, bgBot, lines, fg = '#ffffff', accent = '#facc15', badge = '', withPoles = false) {
+    const tex = makeRealisticBillboardTexture(bgTop, bgBot, lines, fg, accent, badge);
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.35 });
+    const faceMat = new THREE.MeshBasicMaterial({ map: tex });
+    const group = new THREE.Group();
+    group.position.set(x, y, z); group.rotation.y = rotY;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.65), [metalMat, metalMat, metalMat, metalMat, faceMat, faceMat]);
+    group.add(board);
+
+    for (let i = 0; i < 3; i++) {
+      const lx = -w * 0.32 + (w * 0.64 * i) / 2;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 1.3), metalMat); arm.position.set(lx, h / 2 + 0.35, 0.6);
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.25, 0.5), metalMat); hood.position.set(lx, h / 2 + 0.3, 1.15);
+      const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.35), new THREE.MeshBasicMaterial({ color: 0xffffff })); bulb.position.set(lx, h / 2 + 0.15, 1.15);
+      group.add(arm, hood, bulb);
+    }
+    if (withPoles) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, y, 10), metalMat);
+      pole.position.set(0, -y / 2, 0); group.add(pole);
+    }
+    scene.add(group);
+    return group;
+  }
+
+  // ==========================================
+  // MAP: 8 LAHORE STREETS + BLINKING STREETLAMPS
+  // ==========================================
+  const ROAD_COORDS = [-90, -30, 30, 90];
+  const BLOCK_CENTERS = [-60, 0, 60];
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(250, 250),
+    new THREE.MeshStandardMaterial({ map: makeAsphaltTexture(), roughness: 0.48, metalness: 0.15 })
+  );
+  ground.rotation.x = -Math.PI / 2; scene.add(ground);
+
+  const dashMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+  const yellowLineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+  const dashGeo = new THREE.PlaneGeometry(0.45, 3.2);
+  ROAD_COORDS.forEach(rx => {
+    for (let z = -96; z <= 96; z += 8) {
+      const d = new THREE.Mesh(dashGeo, yellowLineMat); d.rotation.x = -Math.PI / 2; d.position.set(rx, 0.02, z); scene.add(d);
+    }
+  });
+  ROAD_COORDS.forEach(rz => {
+    for (let x = -96; x <= 96; x += 8) {
+      const d = new THREE.Mesh(dashGeo, dashMat); d.rotation.x = -Math.PI / 2; d.rotation.z = Math.PI / 2; d.position.set(x, 0.02, rz); scene.add(d);
+    }
+  });
+  ROAD_COORDS.forEach(ix => {
+    ROAD_COORDS.forEach(iz => {
+      for (let s = -4; s <= 4; s += 2) {
+        const z1 = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 3.0), dashMat);
+        z1.rotation.x = -Math.PI / 2; z1.position.set(ix + s, 0.03, iz + 8.5); scene.add(z1);
+      }
+    });
+  });
+
+  const streetLamps = [];
+  function createStreetLamp(x, z, addRealLight = false) {
+    const grp = new THREE.Group(); grp.position.set(x, 0, z);
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.35 });
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 8.5, 10), poleMat); pole.position.y = 4.25;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.22, 0.22), poleMat); arm.position.set(0.5, 8.4, 0);
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.26, 0.6), bulbMat); bulb.position.set(0.9, 8.2, 0);
+    const coneMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false });
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(4.8, 8.1, 14, 1, true), coneMat); cone.position.set(0.9, 4.1, 0);
+    const poolMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.24, depthWrite: false });
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(4.9, 18), poolMat); pool.rotation.x = -Math.PI / 2; pool.position.set(0.9, 0.04, 0);
+
+    let realLight = null;
+    if (addRealLight) {
+      realLight = new THREE.PointLight(0xfef08a, 2.0, 36);
+      realLight.position.set(0.9, 7.6, 0); grp.add(realLight);
+    }
+    grp.add(pole, arm, bulb, cone, pool); scene.add(grp);
+    streetLamps.push({ bulbMat, coneMat, poolMat, realLight, phase: Math.random() * 12, speed: 1.8 + Math.random() * 3.5, glitchRoll: Math.random() });
+  }
+
+  [
+    [-21,-82,true], [21,-82,true], [-82,-40,true], [82,-40,false],
+    [-40,0,true], [40,0,true], [-82,40,false], [82,40,false],
+    [-21,40,false], [21,40,true], [-21,82,false], [21,82,false],
+    [-82,82,false], [82,82,false], [-40,-82,false], [40,82,false]
+  ].forEach(([lx, lz, real]) => createStreetLamp(lx, lz, real));
+
+  const colliders = [];
+  function addCollider(minX, maxX, minZ, maxZ) { colliders.push({ minX, maxX, minZ, maxZ }); }
+
+  const bWallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+  [[0,5,-105,216,10,4],[0,5,105,216,10,4],[-105,5,0,4,10,216],[105,5,0,4,10,216]].forEach(([x,y,z,w,h,d]) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), bWallMat); m.position.set(x,y,z); scene.add(m);
+  });
+
+  // ==========================================
+  // ARTICULATED WALKING / WORKING CHARACTERS
+  // ==========================================
+  function buildArticulatedPerson(shirtColor, pantsColor, skinColor = 0xf1c27d) {
+    const root = new THREE.Group();
+    const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.7 });
+    const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.65 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.6 });
+
+    const lLegPiv = new THREE.Group(); lLegPiv.position.set(-0.26, 1.1, 0);
+    const lLeg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.1, 0.45), pantsMat); lLeg.position.y = -0.55; lLegPiv.add(lLeg);
+    const rLegPiv = new THREE.Group(); rLegPiv.position.set(0.26, 1.1, 0);
+    const rLeg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.1, 0.45), pantsMat); rLeg.position.y = -0.55; rLegPiv.add(rLeg);
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.2, 0.55), shirtMat); torso.position.y = 1.7;
+
+    const lArmPiv = new THREE.Group(); lArmPiv.position.set(-0.76, 2.2, 0);
+    const lArm = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.1, 0.4), shirtMat); lArm.position.y = -0.5; lArmPiv.add(lArm);
+    const rArmPiv = new THREE.Group(); rArmPiv.position.set(0.76, 2.2, 0);
+    const rArm = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.1, 0.4), shirtMat); rArm.position.y = -0.5; rArmPiv.add(rArm);
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), skinMat); head.position.y = 2.72;
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+    const e1 = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.05), eyeMat); e1.position.set(-0.16, 2.77, 0.38);
+    const e2 = e1.clone(); e2.position.x = 0.16;
+
+    root.add(lLegPiv, rLegPiv, torso, lArmPiv, rArmPiv, head, e1, e2);
+    root.userData = { lLegPiv, rLegPiv, lArmPiv, rArmPiv, head };
+    return root;
+  }
+
+  function animatePersonWalk(person, timeSec, speedFactor = 1.0) {
+    const { lLegPiv, rLegPiv, lArmPiv, rArmPiv } = person.userData;
+    const swing = Math.sin(timeSec * 6.5 * speedFactor) * 0.65;
+    lLegPiv.rotation.x = swing; rLegPiv.rotation.x = -swing;
+    lArmPiv.rotation.x = -swing * 0.85; rArmPiv.rotation.x = swing * 0.85;
+  }
+
+  // ==========================================
+  // OLD MODEL TOYOTA REVO POLICE MOBILE CAR (STATIONARY FOR VIBE)
+  // ==========================================
+  const policeRevoLights = [];
+  function buildOldToyotaRevoPolice(x, z, rotY) {
+    const revo = new THREE.Group();
+    revo.position.set(x, 0, z); revo.rotation.y = rotY;
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.4, roughness: 0.35 });
+    const policeGreenMat = new THREE.MeshStandardMaterial({ color: 0x14532d, metalness: 0.35, roughness: 0.4 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.3 });
+
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.85, 5.5), policeGreenMat); chassis.position.y = 0.9; revo.add(chassis);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 2.2), whiteMat); cab.position.set(0, 1.75, 0.45); revo.add(cab);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(2.24, 0.62, 1.9), new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.85, roughness: 0.1 })); win.position.set(0, 1.8, 0.45); revo.add(win);
+
+    const bedFloor = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.15, 2.2), darkMat); bedFloor.position.set(0, 1.35, -1.6);
+    const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.65, 2.25), whiteMat); sideL.position.set(-1.1, 1.55, -1.6);
+    const sideR = sideL.clone(); sideR.position.x = 1.1;
+    const rollBar = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.75, 0.15), darkMat); rollBar.position.set(0, 1.85, -0.7);
+    revo.add(bedFloor, sideL, sideR, rollBar);
+
+    const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.4, 0.35), darkMat); bumper.position.set(0, 0.75, 2.85);
+    const hlMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const hl1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.28, 0.1), hlMat); hl1.position.set(-0.75, 1.05, 2.78);
+    const hl2 = hl1.clone(); hl2.position.x = 0.75;
+    revo.add(bumper, hl1, hl2);
+
+    const wheelGeo = new THREE.CylinderGeometry(0.52, 0.52, 0.38, 14); wheelGeo.rotateZ(Math.PI / 2);
+    [[-1.18,0.52,1.8],[1.18,0.52,1.8],[-1.18,0.52,-1.7],[1.18,0.52,-1.7]].forEach(([wx,wy,wz]) => {
+      const w = new THREE.Mesh(wheelGeo, darkMat); w.position.set(wx, wy, wz); revo.add(w);
+    });
+
+    const sideTex = makeRealisticBillboardTexture('#14532d', '#052e16', ['PUNJAB POLICE', 'EMERGENCY 15 • REVO'], '#ffffff', '#facc15');
+    const s1 = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.62), new THREE.MeshBasicMaterial({ map: sideTex }));
+    s1.position.set(1.19, 0.95, 0); s1.rotation.y = Math.PI / 2;
+    const s2 = s1.clone(); s2.position.x = -1.19; s2.rotation.y = -Math.PI / 2;
+    revo.add(s1, s2);
+
+    const redMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const blueMat = new THREE.MeshBasicMaterial({ color: 0x3b82f6 });
+    const rBeacon = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.28, 0.42), redMat); rBeacon.position.set(-0.42, 2.35, 0.45);
+    const bBeacon = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.28, 0.42), blueMat); bBeacon.position.set(0.42, 2.35, 0.45);
+    const sirenLight = new THREE.PointLight(0xef4444, 3.2, 32); sirenLight.position.set(0, 3.0, 0.45);
+    revo.add(rBeacon, bBeacon, sirenLight);
+
+    scene.add(revo);
+    addCollider(x - 2.6, x + 2.6, z - 2.9, z + 2.9);
+    policeRevoLights.push({ redMat, blueMat, sirenLight });
+  }
+  buildOldToyotaRevoPolice(-20.2, 22, 0.15);
+  buildOldToyotaRevoPolice(20.2, -72, -0.2);
+
+  // ==========================================
+  // PAKISTANI TRAFFIC CARS
+  // ==========================================
+  function buildCar(type, bodyColor, withBeams = false) {
+    const car = new THREE.Group();
+    if (type === 'RICKSHAW') {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.7, 3.0), new THREE.MeshStandardMaterial({ color: 0x16a34a, metalness: 0.3, roughness: 0.4 })); base.position.y = 0.7;
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.9, 2.2), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.6 })); top.position.set(0, 1.5, -0.2);
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.1), new THREE.MeshBasicMaterial({ color: 0xfef08a })); hl.position.set(0, 0.85, 1.52);
+      car.add(base, top, hl);
+      if (withBeams) {
+        const beam = new THREE.Mesh(new THREE.ConeGeometry(2.2, 10, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }));
+        beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.8, 6.5); car.add(beam);
+      }
+      return car;
+    }
+
+    let len = 4.7, wid = 2.15, bodyH = 0.75, cabH = 0.65, cabLen = 2.35;
+    if (type === 'ALTO') { len = 3.55; wid = 1.85; bodyH = 0.72; cabH = 0.68; cabLen = 2.1; }
+    if (type === 'LANDCRUISER') { len = 5.45; wid = 2.42; bodyH = 1.0; cabH = 0.85; cabLen = 3.45; }
+    if (type === 'CIVIC') { len = 4.85; wid = 2.18; bodyH = 0.68; cabH = 0.58; cabLen = 2.2; }
+
+    const paintMat = new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.55, roughness: 0.25 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(wid, bodyH, len), paintMat); body.position.y = 0.45 + bodyH / 2; car.add(body);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(wid * 0.88, cabH, cabLen), type === 'MANGO' ? new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.3, roughness: 0.35 }) : paintMat);
+    cabin.position.set(0, 0.45 + bodyH + cabH / 2, type === 'LANDCRUISER' ? -0.2 : -0.15); car.add(cabin);
+
+    const win = new THREE.Mesh(new THREE.BoxGeometry(wid * 0.9, cabH * 0.72, cabLen * 0.86), new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.85, roughness: 0.12 }));
+    win.position.copy(cabin.position); car.add(win);
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(wid * 0.55, bodyH * 0.45, 0.08), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.3 }));
+    grille.position.set(0, 0.72, len / 2 + 0.02); car.add(grille);
+
+    const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.34, 14); wheelGeo.rotateZ(Math.PI / 2);
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 });
+    const wx = wid / 2 - 0.05, wz = len * 0.33;
+    [[-wx,0.42,wz],[wx,0.42,wz],[-wx,0.42,-wz],[wx,0.42,-wz]].forEach(([x,y,z]) => {
+      const w = new THREE.Mesh(wheelGeo, wheelMat); w.position.set(x,y,z); car.add(w);
+    });
+
+    const hlMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const hl1 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.1), hlMat); hl1.position.set(-wid * 0.33, 0.78, len / 2 + 0.03);
+    const hl2 = hl1.clone(); hl2.position.x = wid * 0.33; car.add(hl1, hl2);
+
+    if (withBeams) {
+      const beamMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3, transparent: true, opacity: 0.11, side: THREE.DoubleSide, depthWrite: false });
+      const b1 = new THREE.Mesh(new THREE.ConeGeometry(2.2, 12, 12, 1, true), beamMat); b1.rotation.x = -Math.PI / 2; b1.position.set(-wid * 0.33, 0.78, len / 2 + 6);
+      const b2 = b1.clone(); b2.position.x = wid * 0.33; car.add(b1, b2);
+    }
+
+    const tlMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const tl1 = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.2, 0.1), tlMat); tl1.position.set(-wid * 0.32, 0.78, -len / 2 - 0.03);
+    const tl2 = tl1.clone(); tl2.position.x = wid * 0.32; car.add(tl1, tl2);
+
+    if (type === 'MANGO') {
+      const taxiTex = makeRealisticBillboardTexture('#facc15', '#eab308', ['MANGO TAXI'], '#dc2626', '#dc2626');
+      const topper = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.4, 0.55), new THREE.MeshBasicMaterial({ map: taxiTex }));
+      topper.position.set(0, 0.45 + bodyH + cabH + 0.22, 0); car.add(topper);
+      const sideTex = makeRealisticBillboardTexture('#dc2626', '#991b1b', ['MANGO'], '#facc15', '#facc15');
+      const sideBanner = new THREE.Mesh(new THREE.BoxGeometry(wid + 0.06, 0.42, 2.0), new THREE.MeshBasicMaterial({ map: sideTex }));
+      sideBanner.position.set(0, 0.85, 0); car.add(sideBanner);
+    }
+
+    const mapName = { GRANDE: 'COROLLA GRANDE', CIVIC: 'HONDA CIVIC', LANDCRUISER: 'LAND CRUISER V8', ALTO: 'SUZUKI ALTO', MANGO: 'MANGO CAB' };
+    if (mapName[type]) {
+      const plateTex = makeRealisticBillboardTexture('#0f172a', '#020617', [mapName[type]], '#fde047', '#334155');
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.32), new THREE.MeshBasicMaterial({ map: plateTex }));
+      plate.position.set(0, 0.58, len / 2 + 0.05); car.add(plate);
+    }
+    return car;
+  }
+
+  // ==========================================
+  // BUILD ALL 9 LAHORE BLOCKS + HD BILLBOARDS + NPCS
+  // ==========================================
+  let bhattiGuy = null, gujjarGuy = null;
+  const pedestrians = [];
+
+  BLOCK_CENTERS.forEach((bx) => {
+    BLOCK_CENTERS.forEach((bz) => {
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(44, 0.4, 44), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 }));
+      pad.position.set(bx, 0.2, bz); scene.add(pad);
+
+      if (bx === 0 && bz === -60) {
+        const store = new THREE.Mesh(new THREE.BoxGeometry(34, 12, 34), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
+        store.position.set(bx, 6, bz); scene.add(store);
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(16, 4.5, 0.3), new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x0284c7, emissiveIntensity: 0.45, metalness: 0.4, roughness: 0.1 }));
+        glass.position.set(bx, 2.7, bz + 17.1); scene.add(glass);
+
+        const g1 = new THREE.Mesh(new THREE.BoxGeometry(34.4, 0.95, 34.4), new THREE.MeshBasicMaterial({ color: 0x16a34a })); g1.position.set(bx, 9.8, bz);
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(34.4, 0.8, 34.4), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); b1.position.set(bx, 8.6, bz);
+        const g2 = new THREE.Mesh(new THREE.BoxGeometry(34.4, 0.6, 34.4), new THREE.MeshBasicMaterial({ color: 0x22c55e })); g2.position.set(bx, 5.6, bz);
+        const b2 = new THREE.Mesh(new THREE.BoxGeometry(34.4, 0.5, 34.4), new THREE.MeshBasicMaterial({ color: 0x7dd3fc })); b2.position.set(bx, 0.8, bz);
+        scene.add(g1, b1, g2, b2);
+
+        addRealisticBillboard(bx, 12.2, bz + 17.6, 26, 5.0, 0, '#ffffff', '#e0f2fe', ['BHATTI MEDICAL STORE', '24/7 PHARMACY & CLINIC'], '#15803d', '#38bdf8', '✚');
+        addRealisticBillboard(bx, 12.2, bz - 17.6, 26, 5.0, Math.PI, '#ffffff', '#e0f2fe', ['BHATTI MEDICAL STORE'], '#15803d', '#38bdf8', '✚');
+        addRealisticBillboard(bx + 17.6, 12.2, bz, 24, 4.8, Math.PI / 2, '#ffffff', '#e0f2fe', ['BHATTI MEDICAL STORE'], '#15803d', '#38bdf8', '✚');
+
+        bhattiGuy = buildArticulatedPerson(0x16a34a, 0xf8fafc);
+        bhattiGuy.position.set(bx + 5, 0.4, bz + 19.6); scene.add(bhattiGuy);
+        addCollider(bx - 18, bx + 18, bz - 18, bz + 18);
+      }
+      else if (bx === -60 && bz === -60) {
+        const office = new THREE.Mesh(new THREE.BoxGeometry(20, 8, 18), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 }));
+        office.position.set(bx - 6, 4, bz - 6); scene.add(office);
+        const officeGlass = new THREE.Mesh(new THREE.BoxGeometry(12, 3.8, 0.3), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xca8a04, emissiveIntensity: 0.35, roughness: 0.1 }));
+        officeGlass.position.set(bx - 6, 2.3, bz + 3.1); scene.add(officeGlass);
+
+        addRealisticBillboard(bx - 6, 10.2, bz + 3.6, 20, 4.6, 0, '#0f172a', '#1e293b', ['GUJJAR TAHA', 'RENT A CAR LAHORE'], '#facc15', '#ef4444', '🚗');
+        addRealisticBillboard(bx + 4.6, 10.2, bz - 6, 18, 4.4, Math.PI / 2, '#0f172a', '#1e293b', ['GUJJAR TAHA RENT A CAR'], '#facc15', '#ef4444', '🚗');
+
+        const parkedAlto = buildCar('ALTO', 0xf8fafc, false); parkedAlto.position.set(bx + 10, 0.4, bz + 8); parkedAlto.rotation.y = 0.25; scene.add(parkedAlto);
+        const parkedCivic = buildCar('CIVIC', 0x0f172a, false); parkedCivic.position.set(bx - 8, 0.4, bz + 12); parkedCivic.rotation.y = -0.15; scene.add(parkedCivic);
+
+        gujjarGuy = buildArticulatedPerson(0xfacc15, 0x0f172a);
+        gujjarGuy.position.set(bx + 5, 0.4, bz + 4); scene.add(gujjarGuy);
+        addCollider(bx - 17, bx + 15, bz - 16, bz + 15);
+      }
+      else if (bx === 60 && bz === -60) {
+        const bld = new THREE.Mesh(new THREE.BoxGeometry(34, 14, 34), new THREE.MeshStandardMaterial({ map: makeBuildingFacadeTexture('#4a2c18', '#fde047'), roughness: 0.65 }));
+        bld.position.set(bx, 7, bz); scene.add(bld);
+        addRealisticBillboard(bx, 17.5, bz + 17.6, 28, 6.0, 0, '#7c2d12', '#431407', ['LANDAY KY SHOES', 'IMPORTED JOGGERS & SNEAKERS'], '#fde047', '#ffffff', '👟');
+        addRealisticBillboard(bx - 17.6, 12.5, bz, 26, 5.4, -Math.PI / 2, '#7c2d12', '#431407', ['LANDAY KY SHOES'], '#fde047', '#ffffff', '👟');
+        addRealisticBillboard(bx, 17.5, bz - 17.6, 26, 5.4, Math.PI, '#7c2d12', '#431407', ['LANDAY KY SHOES'], '#fde047', '#ffffff', '👟');
+        addCollider(bx - 18, bx + 18, bz - 18, bz + 18);
+      }
+      else if (bx === -60 && bz === 0) {
+        const bld = new THREE.Mesh(new THREE.BoxGeometry(34, 18, 34), new THREE.MeshStandardMaterial({ map: makeBuildingFacadeTexture('#25223d', '#93c5fd'), roughness: 0.6 }));
+        bld.position.set(bx, 9, bz); scene.add(bld);
+        addRealisticBillboard(bx + 17.6, 14, bz, 28, 6.6, Math.PI / 2, '#dc2626', '#991b1b', ['NALAIK SONS'], '#ffffff', '#ffffff');
+        addRealisticBillboard(bx, 22, bz + 17.6, 28, 6.6, 0, '#dc2626', '#991b1b', ['NALAIK SONS'], '#ffffff', '#ffffff');
+        addRealisticBillboard(bx - 17.6, 14, bz, 28, 6.6, -Math.PI / 2, '#dc2626', '#991b1b', ['NALAIK SONS'], '#ffffff', '#ffffff');
+        addCollider(bx - 18, bx + 18, bz - 18, bz + 18);
+      }
+      else if (bx === 60 && bz === 0) {
+        const bld = new THREE.Mesh(new THREE.BoxGeometry(34, 16, 34), new THREE.MeshStandardMaterial({ map: makeBuildingFacadeTexture('#172554', '#bae6fd'), roughness: 0.55 }));
+        bld.position.set(bx, 8, bz); scene.add(bld);
+        addRealisticBillboard(bx - 17.6, 13.5, bz, 28, 6.2, -Math.PI / 2, '#1e3a8a', '#0f172a', ['MIAN FAKE ESTATE', 'PLOTS & FILES AVAILABLE'], '#fde047', '#60a5fa', '🏠');
+        addRealisticBillboard(bx, 20, bz + 17.6, 28, 6.2, 0, '#1e3a8a', '#0f172a', ['MIAN FAKE ESTATE'], '#fde047', '#60a5fa', '🏠');
+        addRealisticBillboard(bx + 17.6, 13.5, bz, 26, 5.6, Math.PI / 2, '#1e3a8a', '#0f172a', ['MIAN FAKE ESTATE'], '#fde047', '#60a5fa', '🏠');
+        addCollider(bx - 18, bx + 18, bz - 18, bz + 18);
+      }
+      else {
+        const h = (Math.abs(bx + bz) % 3 === 0) ? 16 : 13;
+        const bld = new THREE.Mesh(new THREE.BoxGeometry(34, h, 34), new THREE.MeshStandardMaterial({ map: makeBuildingFacadeTexture('#222a3d', '#fde68a'), roughness: 0.7 }));
+        bld.position.set(bx, h / 2, bz); scene.add(bld);
+        const tank = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 5), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 }));
+        tank.position.set(bx + 8, h + 1.5, bz - 8); scene.add(tank);
+
+        if (bx === 0 && bz === 0) {
+          addRealisticBillboard(bx, h + 3.2, bz + 17.6, 24, 5.2, 0, '#065f46', '#022c22', ['LAHORE CHAI DHABA', 'NO VAPES ALLOWED!'], '#fde047', '#4ade80', '☕');
+          addRealisticBillboard(bx + 17.6, 10, bz, 24, 5.2, Math.PI / 2, '#dc2626', '#991b1b', ['NALAIK SONS'], '#ffffff', '#ffffff');
+        } else if (bx === -60 && bz === 60) {
+          addRealisticBillboard(bx, h + 3.2, bz - 17.6, 26, 5.6, Math.PI, '#dc2626', '#991b1b', ['NALAIK SONS', 'MAIN BRANCH'], '#ffffff', '#ffffff');
+          addRealisticBillboard(bx + 17.6, 10, bz, 24, 5.2, Math.PI / 2, '#1e3a8a', '#0f172a', ['MIAN FAKE ESTATE'], '#fde047', '#60a5fa', '🏠');
+        } else if (bx === 0 && bz === 60) {
+          addRealisticBillboard(bx, h + 3.2, bz - 17.6, 26, 5.6, Math.PI, '#7c2d12', '#431407', ['LANDAY KY SHOES', 'MEGA SALE'], '#fde047', '#ffffff', '👟');
+          addRealisticBillboard(bx, 10, bz + 17.6, 24, 5.0, 0, '#831843', '#4c0519', ['LAHORE BIRYANI CENTER'], '#fde047', '#f472b6');
+        } else if (bx === 60 && bz === 60) {
+          addRealisticBillboard(bx - 17.6, 10, bz, 24, 5.2, -Math.PI / 2, '#0f172a', '#1e293b', ['GUJJAR TAHA RENT A CAR'], '#facc15', '#ef4444', '🚗');
+          addRealisticBillboard(bx, h + 3.2, bz - 17.6, 26, 5.2, Math.PI, '#ffffff', '#e0f2fe', ['BHATTI MEDICAL STORE'], '#15803d', '#38bdf8', '✚');
+        }
+        addCollider(bx - 18, bx + 18, bz - 18, bz + 18);
+      }
+    });
+  });
+
+  addRealisticBillboard(-42, 10, -30, 16, 5.0, Math.PI / 2, '#dc2626', '#991b1b', ['NALAIK SONS'], '#ffffff', '#ffffff', '', true);
+  addRealisticBillboard(42, 10, 30, 16, 5.0, -Math.PI / 2, '#1e3a8a', '#0f172a', ['MIAN FAKE ESTATE'], '#fde047', '#60a5fa', '🏠', true);
+  addRealisticBillboard(0, 12, 42, 18, 5.2, 0, '#7c2d12', '#431407', ['LANDAY KY SHOES'], '#fde047', '#ffffff', '👟', true);
+
+  const PED_LINES = [
+    '🚶 Lahori Uncle: "Oye hoye! Lahore ch Vape ban ho gaya ae, police chhaapa maar rahi ae!"',
+    '🚶 Lahori Bhai: "Police Revo di lightan vekh, Mall Road te naaka lagya ae!"',
+    '🚶 Lahori Dost: "Rs. 0 naal Metro jaa reya aein? Ripped ticket labb lae!"',
+    '🚶 Lahori Uncle: "Oye Ziom! Vape chupa lae, sipahi checking kar rahe ne!"'
+  ];
+  [
+    { x1: -20, z1: -20, x2: -20, z2: 14, shirt: 0x38bdf8, pants: 0x1e293b },
+    { x1: 20,  z1: 20,  x2: 20,  z2: -20, shirt: 0xf472b6, pants: 0x0f172a },
+    { x1: -40, z1: -80, x2: -78, z2: -80, shirt: 0xfb923c, pants: 0x334155 }
+  ].forEach((p, idx) => {
+    const guy = buildArticulatedPerson(p.shirt, p.pants);
+    guy.position.set(p.x1, 0.4, p.z1); scene.add(guy);
+    pedestrians.push({ mesh: guy, ...p, t: 0, dir: 1, id: `ped_${idx}` });
+  });
+
+  // ==========================================
+  // REALISTIC LAHORE METRO STATION
+  // ==========================================
+  const metroStation = new THREE.Group();
+  metroStation.position.set(0, 0, -100);
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.75, roughness: 0.3 });
+  const redRoofMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.4, roughness: 0.35 });
+  const frontTex = makeMetroFrontTexture();
+
+  const mainHall = new THREE.Mesh(
+    new THREE.BoxGeometry(24, 11, 8),
+    [steelMat, steelMat, steelMat, steelMat, new THREE.MeshBasicMaterial({ map: frontTex }), steelMat]
+  );
+  mainHall.position.set(0, 5.5, 0);
+  metroStation.add(mainHall);
+
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(28, 1.0, 10), redRoofMat);
+  canopy.position.set(0, 11.4, 2.5);
+  metroStation.add(canopy);
+
+  [-11, -5, 5, 11].forEach(px => {
+    const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 11, 12), steelMat);
+    pil.position.set(px, 5.5, 6.2); metroStation.add(pil);
+  });
+  const platformDeck = new THREE.Mesh(new THREE.BoxGeometry(28, 0.45, 11), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }));
+  platformDeck.position.set(0, 0.22, 3.0); metroStation.add(platformDeck);
+
+  const metroLight = new THREE.PointLight(0xfef08a, 2.4, 34);
+  metroLight.position.set(0, 9.5, 5.5); metroStation.add(metroLight);
+  scene.add(metroStation);
+
+  const gateGroup = new THREE.Group();
+  gateGroup.position.set(0, 2.3, -94.2);
+  for (let i = -5.5; i <= 5.5; i += 1.2) {
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4.4, 8), steelMat);
+    bar.position.set(i, 0, 0); gateGroup.add(bar);
+  }
+  const ch1 = new THREE.Mesh(new THREE.BoxGeometry(12, 0.25, 0.25), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.8, roughness: 0.3 })); ch1.rotation.z = 0.24;
+  const ch2 = ch1.clone(); ch2.rotation.z = -0.24;
+  gateGroup.add(ch1, ch2);
+
+  const padlockTex = makeRealisticBillboardTexture('#facc15', '#eab308', ['NO MONEY (Rs. 0)', 'NEED 5 TICKET PIECES'], '#000000', '#dc2626', '🔒');
+  const padlock = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.1, 0.55), new THREE.MeshBasicMaterial({ map: padlockTex }));
+  padlock.position.set(0, 0.35, 0.4); gateGroup.add(padlock);
+  scene.add(gateGroup);
+
+  // ==========================================
+  // 5 RIPPED METRO TICKET PIECES + REALISTIC 3D VAPE PODS
+  // ==========================================
+  const TICKET_SPOTS = [[-90, -45], [90, -55], [-30, 60], [30, 88], [-85, 85]];
+  const tickets = [];
+  TICKET_SPOTS.forEach(([tx, tz]) => {
+    const tGroup = new THREE.Group();
+    const paper = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.85, 0.08), new THREE.MeshBasicMaterial({ map: ticketTex }));
+    paper.rotation.z = 0.15;
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.85, 16, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.22, side: THREE.DoubleSide }));
+    beam.position.y = 8;
+    tGroup.add(paper, beam); tGroup.position.set(tx, 1.35, tz); scene.add(tGroup);
+    tickets.push({ mesh: tGroup, x: tx, z: tz, collected: false });
+  });
+
+  const VAPE_SPOTS = [[0, 30], [-30, -30], [30, -30], [90, 30], [-90, 30]];
+  const vapes = [];
+  VAPE_SPOTS.forEach(([vx, vz]) => {
+    const vGroup = new THREE.Group();
+    const metalBody = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.05, 0.25), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.2 }));
+    const oledScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.48), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); oledScreen.position.set(0, 0.1, 0.13);
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.36, 12), new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 0.6, transparent: true, opacity: 0.85 }));
+    tank.position.y = 0.7;
+    const dripTip = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.28, 10), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.3 }));
+    dripTip.position.y = 1.0;
+    const vGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.45, 5.5, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.18, side: THREE.DoubleSide }));
+    vGlow.position.y = 2.6;
+    vGroup.add(metalBody, oledScreen, tank, dripTip, vGlow);
+    vGroup.position.set(vx, 1.0, vz); scene.add(vGroup);
+    vapes.push({ mesh: vGroup, x: vx, z: vz, active: true, respawn: 0 });
+  });
+
+  const smokeParticles = [];
+  function spawnRealisticSmoke(x, y, z, count = 2, forwardDrift = false) {
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.SpriteMaterial({ map: smokeTex, color: 0xf8fafc, transparent: true, opacity: 0.58, depthWrite: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.position.set(x + (Math.random() - 0.5) * 0.7, y + 1.55 + (Math.random() - 0.5) * 0.3, z + (Math.random() - 0.5) * 0.7);
+      const startScale = 0.8 + Math.random() * 0.5;
+      sprite.scale.set(startScale, startScale, 1);
+      scene.add(sprite);
+      smokeParticles.push({
+        sprite, mat, life: 1.0, maxLife: 1.3 + Math.random() * 0.5, startScale,
+        vx: (Math.random() - 0.5) * 1.6 + (forwardDrift ? -Math.sin(player.yaw) * 2.5 : 0),
+        vy: 1.2 + Math.random() * 1.4,
+        vz: (Math.random() - 0.5) * 1.6 + (forwardDrift ? -Math.cos(player.yaw) * 2.5 : 0)
+      });
+    }
+  }
+
+  // ==========================================
+  // MOVING PAKISTANI TRAFFIC
+  // ==========================================
+  const trafficCars = [];
+  [
+    { type: 'MANGO', color: 0xdc2626, axis: 'x', fixed: -30, dir: 1, speed: 17, pos: -80 },
+    { type: 'CIVIC', color: 0xf8fafc, axis: 'x', fixed: 30, dir: -1, speed: 21, pos: 70 },
+    { type: 'GRANDE', color: 0xcbd5e1, axis: 'z', fixed: -30, dir: 1, speed: 18, pos: -70 },
+    { type: 'LANDCRUISER', color: 0x111827, axis: 'z', fixed: 30, dir: -1, speed: 19, pos: 60 },
+    { type: 'MANGO', color: 0xdc2626, axis: 'z', fixed: -90, dir: 1, speed: 16, pos: 10 },
+    { type: 'ALTO', color: 0x94a3b8, axis: 'x', fixed: 90, dir: -1, speed: 15, pos: 20 },
+    { type: 'RICKSHAW', color: 0x16a34a, axis: 'z', fixed: 90, dir: 1, speed: 14, pos: -40 }
+  ].forEach(def => {
+    const mesh = buildCar(def.type, def.color, true);
+    if (def.axis === 'x') {
+      mesh.position.set(def.pos, 0, def.fixed + (def.dir > 0 ? 3.2 : -3.2));
+      mesh.rotation.y = def.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    } else {
+      mesh.position.set(def.fixed + (def.dir > 0 ? -3.2 : 3.2), 0, def.pos);
+      mesh.rotation.y = def.dir > 0 ? 0 : Math.PI;
+    }
+    scene.add(mesh);
+    trafficCars.push({ ...def, mesh, honkCd: 0 });
+  });
+
+  // ==========================================
+  // PUNJAB POLICE OFFICERS
+  // ==========================================
+  function createPoliceOfficerMesh() {
+    const cop = buildArticulatedPerson(0x14532d, 0x0f172a, 0xe8be94);
+    const capTop = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.25, 0.84), new THREE.MeshStandardMaterial({ color: 0x052e16 })); capTop.position.set(0, 3.18, 0);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.08, 0.32), new THREE.MeshStandardMaterial({ color: 0x090d16 })); visor.position.set(0, 3.07, 0.45);
+    const badge = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.05), new THREE.MeshBasicMaterial({ color: 0xfacc15 })); badge.position.set(0, 3.2, 0.44);
+    const copLight = new THREE.PointLight(0x3b82f6, 2.2, 24); copLight.position.set(0, 2.5, 0.9);
+    cop.add(capTop, visor, badge, copLight);
+    cop.userData.copLight = copLight;
+    scene.add(cop);
+    return cop;
+  }
+
+  const officerMeshes = [createPoliceOfficerMesh(), createPoliceOfficerMesh()];
+  let officers = [];
+
+  const POLICE_LINES = [
+    "O PHAR SU OYE PHAR SU! BHAJDA PAYI!",
+    "OYE RUKH MUNDEYA! VAPE CHECK KARWA!",
+    "PUNJAB POLICE DA CHHAAPA! PHAR SU!"
+  ];
+  const BHATTI_LINES = [
+    '👨‍⚕️ Bhatti Medical: "Oye Ziom puttara! Rs. 0 naal Metro jaa reya aein? Ripped ticket labb lae!"',
+    '👨‍⚕️ Bhatti Medical: "Oye police Revo khari ae chauk ch, Panadol lae ja te bhaag!"',
+    '👨‍⚕️ Bhatti Medical: "Vape ban ae Lahore ch, sipahi phar lain ge!"'
+  ];
+  const GUJJAR_LINES = [
+    '🚗 Gujjar Taha: "Oye bhaa! Rs. 0 jeb ch ne, gaddi rent te nahi milni!"',
+    '🚗 Gujjar Taha: "Vape chhad de mundeya, Revo wale sipahi pichay pai gaye ne!"',
+    '🚗 Gujjar Taha: "Metro di 5 ripped tickets labb lae, pher bhaag ja!"'
+  ];
+
+  // ==========================================
+  // PLAYER & CONTROLS
+  // ==========================================
+  const player = {
+    x: 0, y: 0, vy: 0, z: 90,
+    yaw: 0, pitch: 0,
+    stamina: 100, vapeBoost: 0,
+    torchOn: true, phoneUsed: false, collectedTickets: 0
+  };
+
+  const modeBtn = document.getElementById('mode-btn'), muteBtn = document.getElementById('mute-btn');
+  const mobileUI = document.getElementById('mobile-ui'), pcHint = document.getElementById('pc-hint');
+  let isMobileMode = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+
+  function applyControlMode() {
+    if (isMobileMode) {
+      modeBtn.textContent = '📱 Mode: MOBILE';
+      mobileUI.classList.remove('hidden'); pcHint.classList.add('hidden');
+      document.exitPointerLock?.();
+    } else {
+      modeBtn.textContent = '💻 Mode: PC';
+      mobileUI.classList.add('hidden'); pcHint.classList.remove('hidden');
+    }
+  }
+  applyControlMode();
+
+  modeBtn.addEventListener('click', () => { isMobileMode = !isMobileMode; applyControlMode(); });
+  muteBtn.addEventListener('click', () => {
+    isMuted = !isMuted; muteBtn.textContent = isMuted ? '🔇' : '🔊';
+    if (isMuted) Object.values(voiceTracks).forEach(v => v.pause());
+  });
+
+  const keysDown = {};
+  window.addEventListener('keydown', e => {
+    keysDown[e.code] = true;
+    if (e.code === 'KeyF' && gameRunning) toggleTorch();
+    if (e.code === 'KeyC' && gameRunning) triggerCallMom();
+    if (e.code === 'Space' && gameRunning && player.y <= 0.01) { player.vy = 9.5; beep(220, 0.09, 'sine', 0.08, 360); }
+  });
+  window.addEventListener('keyup', e => { keysDown[e.code] = false; });
+
+  renderer.domElement.addEventListener('click', () => {
+    if (gameRunning && !isMobileMode && document.pointerLockElement !== renderer.domElement) {
+      renderer.domElement.requestPointerLock?.();
+    }
+  });
+  window.addEventListener('mousemove', e => {
+    if (!gameRunning || isMobileMode) return;
+    if (document.pointerLockElement === renderer.domElement || e.buttons === 1) {
+      player.yaw -= e.movementX * 0.0028;
+      player.pitch = Math.max(-0.75, Math.min(0.75, player.pitch - e.movementY * 0.0025));
+    }
+  });
+
+  let joyX = 0, joyY = 0, mobileRun = false;
+  const joyZone = document.getElementById('joystick-zone'), joyKnob = document.getElementById('joystick-knob');
+  let joyTouchId = null, lookTouchId = null, lookLastX = 0, lookLastY = 0;
+
+  function updateJoystick(tx, ty) {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    let dx = tx - cx, dy = ty - cy;
+    const maxR = rect.width * 0.38, dist = Math.hypot(dx, dy);
+    if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    joyX = dx / maxR; joyY = dy / maxR;
+  }
+
+  joyZone.addEventListener('touchstart', e => {
+    e.preventDefault(); e.stopPropagation();
+    const t = e.changedTouches[0]; joyTouchId = t.identifier; updateJoystick(t.clientX, t.clientY);
+  }, { passive: false });
+
+  window.addEventListener('touchstart', e => {
+    if (!gameRunning) return;
+    for (const t of e.changedTouches) {
+      if (t.target.closest('#joystick-zone') || t.target.closest('#action-buttons') || t.target.closest('.hud-btn')) continue;
+      if (lookTouchId === null) { lookTouchId = t.identifier; lookLastX = t.clientX; lookLastY = t.clientY; }
+    }
+  }, { passive: true });
+
+  window.addEventListener('touchmove', e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) { e.preventDefault(); updateJoystick(t.clientX, t.clientY); }
+      else if (t.identifier === lookTouchId && gameRunning) {
+        e.preventDefault();
+        const dx = t.clientX - lookLastX, dy = t.clientY - lookLastY;
+        lookLastX = t.clientX; lookLastY = t.clientY;
+        player.yaw -= dx * 0.006;
+        player.pitch = Math.max(-0.75, Math.min(0.75, player.pitch - dy * 0.005));
+      }
+    }
+  }, { passive: false });
+
+  window.addEventListener('touchend', e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) { joyTouchId = null; joyX = 0; joyY = 0; joyKnob.style.transform = 'translate(0px, 0px)'; }
+      if (t.identifier === lookTouchId) lookTouchId = null;
+    }
+  });
+
+  const btnTorch = document.getElementById('btn-torch'), btnRun = document.getElementById('btn-run'), btnJump = document.getElementById('btn-jump'), btnPhone = document.getElementById('btn-phone');
+  function toggleTorch() {
+    player.torchOn = !player.torchOn;
+    torch.intensity = player.torchOn ? 4.8 : 0;
+    flashLens.material.color.setHex(player.torchOn ? 0xfef08a : 0x334155);
+    btnTorch.classList.toggle('active', player.torchOn);
+    beep(620, 0.06, 'square', 0.08);
+  }
+  btnTorch.addEventListener('click', toggleTorch);
+  btnJump.addEventListener('touchstart', e => { e.preventDefault(); if (player.y <= 0.01) { player.vy = 9.5; beep(220, 0.09, 'sine', 0.08, 360); } });
+  btnJump.addEventListener('mousedown', () => { if (player.y <= 0.01) { player.vy = 9.5; beep(220, 0.09, 'sine', 0.08, 360); } });
+  btnRun.addEventListener('touchstart', e => { e.preventDefault(); mobileRun = true; btnRun.classList.add('active'); });
+  btnRun.addEventListener('touchend', e => { e.preventDefault(); mobileRun = false; btnRun.classList.remove('active'); });
+  btnRun.addEventListener('mousedown', () => { mobileRun = true; btnRun.classList.add('active'); });
+  btnRun.addEventListener('mouseup', () => { mobileRun = false; btnRun.classList.remove('active'); });
+
+  const phoneUI = document.getElementById('phone-ui'), phoneBat = document.getElementById('phone-bat'), phoneMsg = document.getElementById('phone-msg');
+  function triggerCallMom() {
+    if (player.phoneUsed) {
+      phoneUI.style.display = 'block'; phoneBat.textContent = '🪫 0%';
+      phoneMsg.style.color = '#ef4444'; phoneMsg.textContent = 'Phone DEAD! (0% Battery)';
+      beep(150, 0.2, 'sawtooth', 0.1);
+      setTimeout(() => { phoneUI.style.display = 'none'; }, 1800);
+      return;
+    }
+    player.phoneUsed = true;
+    phoneUI.style.display = 'block'; phoneBat.textContent = '🪫 1%';
+    phoneMsg.style.color = '#4ade80'; phoneMsg.textContent = 'Calling Ammi Jaan...';
+    beep(440, 0.25, 'sine', 0.12);
+    setTimeout(() => {
+      phoneMsg.textContent = '"Hello Ziom puttar! Rs. 0 te police?! Bhaag—"';
+      beep(540, 0.15, 'sine', 0.12);
+    }, 950);
+    setTimeout(() => {
+      phoneBat.textContent = '🪫 0%'; phoneMsg.style.color = '#ef4444'; phoneMsg.textContent = '❌ CALL CUT! Battery 0%!';
+      btnPhone.classList.add('dead'); btnPhone.innerHTML = '📵<span>0% DEAD</span>';
+      beep(200, 0.35, 'sawtooth', 0.15, 80);
+    }, 2350);
+    setTimeout(() => { phoneUI.style.display = 'none'; }, 4300);
+  }
+  btnPhone.addEventListener('click', triggerCallMom);
+
+  // ==========================================
+  // COLLISIONS, LOS & PATHFINDING
+  // ==========================================
+  let gateWarnCd = 0;
+  function resolveCollisions(ent, r = 1.05) {
+    ent.x = Math.max(-100, Math.min(100, ent.x));
+    ent.z = Math.max(-100, Math.min(100, ent.z));
+    if (player.collectedTickets < 5 && ent === player && Math.abs(ent.x) < 10 && ent.z < -92.5) {
+      ent.z = -92.5;
+      if (gateWarnCd <= 0) {
+        sfxDenied();
+        showNpcLine('no_money', '💵 Rs. 0! No Money for Metro! Collect all 5 Ripped Ticket Pieces first!', 3.2);
+        gateWarnCd = 2.5;
+      }
+    }
+    for (const c of colliders) {
+      const cx = Math.max(c.minX, Math.min(ent.x, c.maxX)), cz = Math.max(c.minZ, Math.min(ent.z, c.maxZ));
+      const dx = ent.x - cx, dz = ent.z - cz, d2 = dx * dx + dz * dz;
+      if (d2 < r * r) {
+        const d = Math.sqrt(d2) || 0.001;
+        ent.x += (dx / d) * (r - d); ent.z += (dz / d) * (r - d);
+      }
+    }
+  }
+
+  function hasLOS(x1, z1, x2, z2) {
+    const dx = x2 - x1, dz = z2 - z1, dist = Math.hypot(dx, dz), steps = Math.ceil(dist / 2.2);
+    for (let i = 1; i < steps; i++) {
+      const px = x1 + (dx * i) / steps, pz = z1 + (dz * i) / steps;
+      for (const c of colliders) if (px > c.minX && px < c.maxX && pz > c.minZ && pz < c.maxZ) return false;
+    }
+    return true;
+  }
+
+  function nearestIx(v) {
+    let best = 0, bd = 999;
+    ROAD_COORDS.forEach((rc, i) => { if (Math.abs(v - rc) < bd) { bd = Math.abs(v - rc); best = i; } });
+    return best;
+  }
+  function bfsNextIntersection(sx, sz, tx, tz) {
+    if (sx === tx && sz === tz) return [tx, tz];
+    const q = [[sx, sz]], vis = Array.from({length:4},()=>Array(4).fill(false)), par = Array.from({length:4},()=>Array(4).fill(null));
+    vis[sx][sz] = true;
+    while (q.length) {
+      const [x, z] = q.shift();
+      if (x === tx && z === tz) break;
+      for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const nx = x + dx, nz = z + dz;
+        if (nx>=0 && nx<4 && nz>=0 && nz<4 && !vis[nx][nz]) { vis[nx][nz] = true; par[nx][nz] = [x,z]; q.push([nx,nz]); }
+      }
+    }
+    let cur = [tx, tz];
+    while (par[cur[0]][cur[1]]) {
+      const p = par[cur[0]][cur[1]];
+      if (p[0] === sx && p[1] === sz) break;
+      cur = p;
+    }
+    return cur;
+  }
+
+  // ==========================================
+  // MINIMAP & STREET NAME
+  // ==========================================
+  const mmCtx = document.getElementById('minimap').getContext('2d');
+  const streetTxt = document.getElementById('street-txt');
+  const STREET_NAMES_X = ["Gulberg Lane", "Bhatti Chowk", "Anarkali Gali", "Liberty Street"];
+  const STREET_NAMES_Z = ["Metro Station Road", "Ichhra Road", "Model Town Link", "Mall Road"];
+
+  function updateStreetLabel() {
+    const ix = nearestIx(player.x), iz = nearestIx(player.z);
+    streetTxt.textContent = `📍 ${Math.abs(player.x - ROAD_COORDS[ix]) < Math.abs(player.z - ROAD_COORDS[iz]) ? STREET_NAMES_X[ix] : STREET_NAMES_Z[iz]}`;
+  }
+
+  function drawMinimap() {
+    mmCtx.fillStyle = '#090d16'; mmCtx.fillRect(0, 0, 112, 112);
+    const toMM = v => ((v + 105) / 210) * 112;
+    mmCtx.strokeStyle = '#334155'; mmCtx.lineWidth = 5;
+    ROAD_COORDS.forEach(rc => {
+      const p = toMM(rc);
+      mmCtx.beginPath(); mmCtx.moveTo(p, 0); mmCtx.lineTo(p, 112); mmCtx.stroke();
+      mmCtx.beginPath(); mmCtx.moveTo(0, p); mmCtx.lineTo(112, p); mmCtx.stroke();
+    });
+    mmCtx.fillStyle = player.collectedTickets >= 5 ? '#4ade80' : '#ef4444';
+    mmCtx.fillRect(toMM(-6), 2, 12, 5);
+    tickets.forEach(t => {
+      if (!t.collected) { mmCtx.fillStyle = '#4ade80'; mmCtx.beginPath(); mmCtx.arc(toMM(t.x), toMM(t.z), 3, 0, Math.PI * 2); mmCtx.fill(); }
+    });
+    const radarRange = currentDiff === 'hard' ? 25 : (currentDiff === 'medium' ? 46 : 120);
+    officers.forEach(off => {
+      if (off.state === 'CHASE' || Math.hypot(player.x - off.x, player.z - off.z) < radarRange) {
+        mmCtx.fillStyle = '#ef4444'; mmCtx.beginPath(); mmCtx.arc(toMM(off.x), toMM(off.z), 3.5, 0, Math.PI * 2); mmCtx.fill();
+      }
+    });
+    mmCtx.fillStyle = '#38bdf8'; mmCtx.beginPath(); mmCtx.arc(toMM(player.x), toMM(player.z), 3.6, 0, Math.PI * 2); mmCtx.fill();
+  }
+
+  // ==========================================
+  // GAME LOOP
+  // ==========================================
+  const ticketsTxt = document.getElementById('tickets-txt');
+  const diffPill = document.getElementById('diff-pill');
+  const staminaBar = document.getElementById('stamina-bar');
+  const alertBanner = document.getElementById('alert-banner');
+  const npcToast = document.getElementById('npc-toast');
+  const chaseOverlay = document.getElementById('chase-overlay');
+  const startScreen = document.getElementById('start-screen');
+  const endScreen = document.getElementById('end-screen');
+  const endTitle = document.getElementById('end-title');
+  const endDesc = document.getElementById('end-desc');
+
+  let gameRunning = false, lastTime = 0, sirenTimer = 0, sirenHigh = true, stepTimer = 0, smokeTimer = 0;
+  let toastTimer = 0, lastNpcTag = '';
+
+  function showNpcLine(tag, text, duration = 3.2) {
+    if (lastNpcTag === tag && toastTimer > 0) return;
+    lastNpcTag = tag; toastTimer = duration;
+    npcToast.textContent = text; npcToast.style.display = 'block';
+    sfxNpcPop();
+  }
+
+  function resetGame() {
+    const cfg = DIFFICULTIES[currentDiff];
+    fog.density = cfg.fog;
+    diffPill.textContent = cfg.label;
+
+    player.x = 0; player.y = 0; player.vy = 0; player.z = 90;
+    player.yaw = 0; player.pitch = 0;
+    player.stamina = 100; player.vapeBoost = 0;
+    player.collectedTickets = 0; player.phoneUsed = false;
+    player.torchOn = true; torch.intensity = 4.8;
+    flashLens.material.color.setHex(0xfef08a);
+    btnTorch.classList.add('active');
+    btnPhone.classList.remove('dead');
+    btnPhone.innerHTML = '📱<span>MOM (1%)</span>';
+
+    tickets.forEach(t => { t.collected = false; t.mesh.visible = true; });
+    vapes.forEach(v => { v.active = true; v.mesh.visible = true; });
+    gateGroup.visible = true;
+
+    while (smokeParticles.length) scene.remove(smokeParticles.pop().sprite);
+
+    officers = [];
+    const spawns = [[-90, -90, 2, 2], [90, -30, 1, 2]];
+    officerMeshes.forEach((m, i) => {
+      if (i < cfg.officers) {
+        m.visible = true;
+        officers.push({ mesh: m, x: spawns[i][0], z: spawns[i][1], state: 'PATROL', loseTimer: 0, targetIx: spawns[i][2], targetIz: spawns[i][3] });
+      } else {
+        m.visible = false;
+      }
+    });
+
+    alertBanner.style.display = 'none';
+    npcToast.style.display = 'none'; toastTimer = 0; lastNpcTag = '';
+    chaseOverlay.classList.remove('active');
+    ticketsTxt.textContent = '0 / 5';
+  }
+
+  function finishGame(won) {
+    gameRunning = false;
+    updateHorrorDrone(0, false);
+    document.exitPointerLock?.();
+    chaseOverlay.classList.remove('active');
+    alertBanner.style.display = 'none';
+    endScreen.classList.remove('hidden');
+    if (won) {
+      endTitle.textContent = '🚇 METRO ESCAPE! ZIOM MADE IT!';
+      endTitle.style.color = '#4ade80';
+      endDesc.textContent = `Mode: ${DIFFICULTIES[currentDiff].label} — With Rs. 0 in your pocket, you taped all 5 ripped ticket pieces together and hopped on the Lahore Metro!`;
+      sfxUnlockGate();
+    } else {
+      endTitle.textContent = '🚓 BUSTED! "OYE POD PEENA AE? CHAL THANAY!"';
+      endTitle.style.color = '#ef4444';
+      endDesc.textContent = `Mode: ${DIFFICULTIES[currentDiff].label} — Punjab Police arrested Ziom! Ripped Ticket Pieces: ${player.collectedTickets} / 5.`;
+      playExactVoice('busted', true);
+    }
+  }
+
+  function update(dt, now) {
+    const cfg = DIFFICULTIES[currentDiff];
+    const tSec = now * 0.001;
+
+    if (gateWarnCd > 0) gateWarnCd -= dt;
+    if (toastTimer > 0) {
+      toastTimer -= dt;
+      if (toastTimer <= 0) { npcToast.style.display = 'none'; lastNpcTag = ''; }
+    }
+
+    // 1. Blinking Street Lamps + Police Revo Flashing Lights
+    for (const lamp of streetLamps) {
+      const isGlitch = lamp.glitchRoll < cfg.lampGlitch;
+      const wave = Math.sin(tSec * lamp.speed + lamp.phase);
+      const on = isGlitch ? (wave > -0.35 && !(Math.sin(tSec * 20 + lamp.phase) > 0.88)) : (wave > -0.75);
+      lamp.bulbMat.color.setHex(on ? 0xfef08a : 0x334155);
+      lamp.coneMat.opacity = on ? 0.15 : 0.01;
+      lamp.poolMat.opacity = on ? 0.24 : 0.02;
+      if (lamp.realLight) lamp.realLight.intensity = on ? 2.0 : 0.12;
+    }
+
+    const policePhase = Math.floor(tSec * 5) % 2 === 0;
+    for (const rl of policeRevoLights) {
+      rl.redMat.color.setHex(policePhase ? 0xff1e1e : 0x450a0a);
+      rl.blueMat.color.setHex(policePhase ? 0x172554 : 0x3b82f6);
+      rl.sirenLight.color.setHex(policePhase ? 0xff2222 : 0x3b82f6);
+    }
+
+    // 2. Player Movement + Realistic Vape Smoke Clouds
+    let f = 0, r = 0;
+    if (keysDown['KeyW'] || keysDown['ArrowUp']) f += 1;
+    if (keysDown['KeyS'] || keysDown['ArrowDown']) f -= 1;
+    if (keysDown['KeyD'] || keysDown['ArrowRight']) r += 1;
+    if (keysDown['KeyA'] || keysDown['ArrowLeft']) r -= 1;
+    if (Math.abs(joyX) > 0.08 || Math.abs(joyY) > 0.08) { r += joyX; f -= joyY; }
+
+    const moving = Math.hypot(f, r) > 0.08;
+    const wantsRun = keysDown['ShiftLeft'] || keysDown['ShiftRight'] || mobileRun;
+    const sprinting = moving && wantsRun && (player.stamina > 2 || player.vapeBoost > 0);
+
+    if (player.vapeBoost > 0) {
+      player.vapeBoost -= dt;
+      smokeTimer -= dt;
+      if (smokeTimer <= 0) {
+        spawnRealisticSmoke(player.x - Math.sin(player.yaw) * 0.8, player.y, player.z - Math.cos(player.yaw) * 0.8, 2, true);
+        smokeTimer = 0.075;
+      }
+    }
+
+    if (sprinting && player.vapeBoost <= 0) player.stamina = Math.max(0, player.stamina - cfg.staminaDrain * dt);
+    else player.stamina = Math.min(100, player.stamina + 18 * dt);
+    staminaBar.style.width = `${player.stamina}%`;
+
+    if (moving) {
+      const len = Math.hypot(f, r); f /= len; r /= len;
+      let spd = sprinting ? 20.5 : 11.2;
+      if (player.vapeBoost > 0) spd += 5.5;
+      const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+      player.x += (-sin * f + cos * r) * spd * dt;
+      player.z += (-cos * f - sin * r) * spd * dt;
+      resolveCollisions(player, 1.05);
+
+      if (player.y === 0) {
+        stepTimer -= dt;
+        if (stepTimer <= 0) { sfxStep(sprinting); stepTimer = sprinting ? 0.25 : 0.42; }
+      }
+    }
+
+    const prevY = player.y;
+    player.vy -= 26 * dt;
+    player.y = Math.max(0, player.y + player.vy * dt);
+    if (player.y === 0 && prevY > 0.1) { player.vy = 0; sfxStep(true); }
+
+    const bob = (moving && player.y === 0) ? Math.sin(now * (sprinting ? 0.016 : 0.01)) * 0.12 : 0;
+    camera.position.set(player.x, 2.35 + player.y + bob, player.z);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = player.yaw;
+    camera.rotation.x = player.pitch;
+    fpHand.position.y = bob * 0.4;
+
+    for (let i = smokeParticles.length - 1; i >= 0; i--) {
+      const sp = smokeParticles[i];
+      sp.life -= dt / sp.maxLife;
+      sp.sprite.position.x += sp.vx * dt;
+      sp.sprite.position.y += sp.vy * dt;
+      sp.sprite.position.z += sp.vz * dt;
+      sp.vx *= 0.96; sp.vz *= 0.96;
+      const sc = sp.startScale + (1 - sp.life) * 3.8;
+      sp.sprite.scale.set(sc, sc, 1);
+      sp.mat.opacity = Math.max(0, Math.pow(sp.life, 1.3) * 0.52);
+      if (sp.life <= 0) { scene.remove(sp.sprite); smokeParticles.splice(i, 1); }
+    }
+
+    // 3. Ripped Metro Ticket Pieces & Pod Vapes
+    for (const t of tickets) {
+      if (t.collected) continue;
+      t.mesh.rotation.y += dt * 2.1;
+      if (Math.hypot(player.x - t.x, player.z - t.z) < 2.7) {
+        t.collected = true; t.mesh.visible = false;
+        player.collectedTickets++;
+        ticketsTxt.textContent = `${player.collectedTickets} / 5`;
+        if (player.collectedTickets === 5) {
+          sfxUnlockGate();
+          gateGroup.visible = false;
+          alertBanner.textContent = '🎫 ALL 5 TICKET PIECES FOUND! RUN INTO METRO STATION!';
+          alertBanner.style.display = 'block';
+          setTimeout(() => { if (!officers.some(o => o.state === 'CHASE')) alertBanner.style.display = 'none'; }, 4200);
+        } else {
+          sfxTicket();
+          showNpcLine(`t_${player.collectedTickets}`, `🎫 Ripped Metro Ticket Piece (${player.collectedTickets}/5) found!`, 2.2);
+        }
+      }
+    }
+
+    for (const v of vapes) {
+      if (v.active) {
+        v.mesh.rotation.y += dt * 2.2;
+        if (Math.hypot(player.x - v.x, player.z - v.z) < 2.3) {
+          v.active = false; v.mesh.visible = false; v.respawn = 15;
+          player.stamina = 100; player.vapeBoost = 5.5;
+          sfxVapePuff();
+          spawnRealisticSmoke(player.x - Math.sin(player.yaw) * 1.4, player.y, player.z - Math.cos(player.yaw) * 1.4, 8, true);
+          showNpcLine('vape', '💨 BIG POD PUFF! Realistic Smoke + Turbo Speed! Run from Police!', 2.6);
+        }
+      } else {
+        v.respawn -= dt;
+        if (v.respawn <= 0) { v.active = true; v.mesh.visible = true; }
+      }
+    }
+
+    if (player.collectedTickets >= 5 && Math.abs(player.x) < 9 && player.z < -94.5) {
+      finishGame(true); return;
+    }
+
+    // 4. Shopkeepers + Pedestrians + Punjabi Dialogues
+    if (bhattiGuy) {
+      bhattiGuy.userData.rArmPiv.rotation.x = -0.6 + Math.sin(tSec * 4) * 0.45;
+      bhattiGuy.userData.lArmPiv.rotation.x = Math.cos(tSec * 2.5) * 0.25;
+      bhattiGuy.rotation.y = Math.sin(tSec * 1.2) * 0.5;
+      if (Math.hypot(player.x - bhattiGuy.position.x, player.z - bhattiGuy.position.z) < 9.5) {
+        showNpcLine('bhatti', BHATTI_LINES[Math.floor(tSec / 5) % BHATTI_LINES.length], 3.5);
+      }
+    }
+    if (gujjarGuy) {
+      gujjarGuy.userData.lArmPiv.rotation.x = -0.5 + Math.sin(tSec * 3.5) * 0.4;
+      gujjarGuy.rotation.y = Math.cos(tSec * 1.0) * 0.5;
+      if (Math.hypot(player.x - gujjarGuy.position.x, player.z - gujjarGuy.position.z) < 9.5) {
+        showNpcLine('gujjar', GUJJAR_LINES[Math.floor(tSec / 5) % GUJJAR_LINES.length], 3.5);
+      }
+    }
+
+    for (const ped of pedestrians) {
+      ped.t += ped.dir * dt * 0.14;
+      if (ped.t >= 1) { ped.t = 1; ped.dir = -1; }
+      if (ped.t <= 0) { ped.t = 0; ped.dir = 1; }
+      const nx = ped.x1 + (ped.x2 - ped.x1) * ped.t;
+      const nz = ped.z1 + (ped.z2 - ped.z1) * ped.t;
+      const dx = nx - ped.mesh.position.x, dz = nz - ped.mesh.position.z;
+      ped.mesh.position.set(nx, 0.4, nz);
+      if (Math.hypot(dx, dz) > 0.001) ped.mesh.rotation.y = Math.atan2(dx, dz);
+      animatePersonWalk(ped.mesh, tSec, 0.9);
+      if (Math.hypot(player.x - nx, player.z - nz) < 7.5) {
+        showNpcLine(ped.id, PED_LINES[Math.floor(tSec / 4) % PED_LINES.length], 3.2);
+      }
+    }
+
+    // 5. Moving Traffic Cars
+    for (const car of trafficCars) {
+      if (car.honkCd > 0) car.honkCd -= dt;
+      const distPlayer = Math.hypot(player.x - car.mesh.position.x, player.z - car.mesh.position.z);
+      let spd = car.speed;
+      if (distPlayer < 8) { spd *= 0.25; if (car.honkCd <= 0) { sfxHorn(); car.honkCd = 2.0; } }
+      if (distPlayer < 2.8) {
+        const nx = player.x - car.mesh.position.x, nz = player.z - car.mesh.position.z;
+        const nl = Math.hypot(nx, nz) || 1;
+        player.x += (nx / nl) * 18 * dt; player.z += (nz / nl) * 18 * dt;
+      }
+      if (car.axis === 'x') {
+        car.mesh.position.x += car.dir * spd * dt;
+        if (car.mesh.position.x > 100) car.mesh.position.x = -100;
+        if (car.mesh.position.x < -100) car.mesh.position.x = 100;
+      } else {
+        car.mesh.position.z += car.dir * spd * dt;
+        if (car.mesh.position.z > 100) car.mesh.position.z = -100;
+        if (car.mesh.position.z < -100) car.mesh.position.z = 100;
+      }
+    }
+
+    // 6. Police Officers Searching & Chasing
+    let minOfficerDist = 999, anyChasing = false;
+    for (const off of officers) {
+      const distO = Math.hypot(player.x - off.x, player.z - off.z);
+      if (distO < minOfficerDist) minOfficerDist = distO;
+
+      const spotRange = (player.torchOn ? cfg.spotTorch : cfg.spotDark) + (player.vapeBoost > 0 ? 10 : 0);
+      const canSee = distO < spotRange && hasLOS(off.x, off.z, player.x, player.z);
+
+      if (canSee) {
+        if (off.state !== 'CHASE') {
+          off.state = 'CHASE';
+          sfxPoliceAlert();
+          const line = POLICE_LINES[Math.floor(Math.random() * POLICE_LINES.length)];
+          alertBanner.textContent = `🚓 ${line}`;
+          alertBanner.style.display = 'block';
+        }
+        off.loseTimer = 5.0;
+      } else if (off.state === 'CHASE') {
+        off.loseTimer -= dt;
+        if (off.loseTimer <= 0) off.state = 'PATROL';
+      }
+
+      if (off.state === 'CHASE') anyChasing = true;
+
+      let tx, tz;
+      if (off.state === 'CHASE' && hasLOS(off.x, off.z, player.x, player.z)) {
+        tx = player.x; tz = player.z;
+      } else if (off.state === 'CHASE') {
+        const [nx, nz] = bfsNextIntersection(nearestIx(off.x), nearestIx(off.z), nearestIx(player.x), nearestIx(player.z));
+        tx = ROAD_COORDS[nx]; tz = ROAD_COORDS[nz];
+      } else {
+        tx = ROAD_COORDS[off.targetIx]; tz = ROAD_COORDS[off.targetIz];
+        if (Math.hypot(tx - off.x, tz - off.z) < 4) {
+          off.targetIx = Math.floor(Math.random() * 4);
+          off.targetIz = Math.floor(Math.random() * 4);
+        }
+      }
+
+      const oSpeed = (off.state === 'CHASE' ? cfg.chaseSpd : cfg.patrolSpd) + player.collectedTickets * 0.4;
+      const odx = tx - off.x, odz = tz - off.z, oLen = Math.hypot(odx, odz) || 1;
+      off.x += (odx / oLen) * oSpeed * dt;
+      off.z += (odz / oLen) * oSpeed * dt;
+      resolveCollisions(off, 1.0);
+
+      off.mesh.position.set(off.x, 0, off.z);
+      off.mesh.rotation.y = Math.atan2(odx, odz);
+      animatePersonWalk(off.mesh, tSec, off.state === 'CHASE' ? 1.85 : 1.0);
+      off.mesh.userData.copLight.color.setHex(off.state === 'CHASE' ? (policePhase ? 0xff2222 : 0x3b82f6) : 0xfef08a);
+
+      if (distO < 2.15 && player.y < 1.8) { finishGame(false); return; }
+    }
+
+    const proximityFactor = Math.max(0, Math.min(1, 1 - (minOfficerDist - 6) / 38));
+    updateHorrorDrone(proximityFactor, anyChasing);
+
+    if (anyChasing) {
+      chaseOverlay.classList.add('active');
+      sirenTimer -= dt;
+      if (sirenTimer <= 0) { sfxSirenStep(sirenHigh); sirenHigh = !sirenHigh; sirenTimer = 0.34; }
+    } else {
+      chaseOverlay.classList.remove('active');
+      if (player.collectedTickets < 5) alertBanner.style.display = 'none';
+    }
+
+    updateStreetLabel();
+    drawMinimap();
+  }
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    if (gameRunning) update(dt, now);
+    renderer.render(scene, camera);
+  }
+
+  document.getElementById('start-btn').addEventListener('click', () => {
+    initAudio(); resetGame();
+    startScreen.classList.add('hidden');
+    gameRunning = true; lastTime = performance.now();
+    unlockMobileAudio();
+    playExactVoice('start', true);
+    showNpcLine('intro_voice', '🗣️ Ziom: "Haye... chal bai nikliye! Naaka lagga ae dhyan naal vekhin!"', 4.0);
+  });
+
+  document.getElementById('restart-btn').addEventListener('click', () => {
+    initAudio();
+    endScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+  });
+
+  resetGame();
+  lastTime = performance.now();
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
